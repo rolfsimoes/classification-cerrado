@@ -25,8 +25,8 @@
 #   CERRADO_CLASS_VERSION       version in the file names (default tempcnn-cer-v16b-raster)
 #   CERRADO_ROI_FILE            polygon of the Cerrado domain, buffered 300 m, that limits the blocks read
 #                               (default data/raw/region/cer_domain_300m.gpkg)
-#   CERRADO_LIMIT_FILE          polygon of the Cerrado limit the mosaic is cut to
-#                               (default data/raw/region/cer_domain.gpkg)
+#   CERRADO_LIMIT_FILE          polygon the mosaic is cut to (default empty: the Cerrado biome,
+#                               restoreutils::roi_cerrado_biome(), as the Amazon cuts to its regions)
 #   CERRADO_CHUNK_SIZE          tiles per sits_cube call (default 7)
 #   CERRADO_GPU_WORKERS         torch readers of sits_classify (default 16)
 #   CERRADO_CPU_WORKERS         workers of the cube load (default 64)
@@ -107,7 +107,7 @@ chunk_size <- env_int("CERRADO_CHUNK_SIZE", 7L)
 
 # Regions
 roi_file <- env("CERRADO_ROI_FILE", "data/raw/region/cer_domain_300m.gpkg")
-limit_file <- env("CERRADO_LIMIT_FILE", "data/raw/region/cer_domain.gpkg")
+limit_file <- env("CERRADO_LIMIT_FILE", "")
 
 # Hardware - Multicores
 gpu_workers <- env_int("CERRADO_GPU_WORKERS", 16L)
@@ -237,8 +237,12 @@ if ("classify" %in% steps) {
 # 2. Mosaic, one file per year on the BDC grid
 #
 if ("mosaic" %in% steps) {
-  if (!file.exists(limit_file)) stop("no limit file ", limit_file)
-  limit <- sf::st_read(limit_file, quiet = TRUE)
+  limit <- if (nzchar(limit_file)) {
+    if (!file.exists(limit_file)) stop("no limit file ", limit_file)
+    sf::st_read(limit_file, quiet = TRUE)
+  } else {
+    restoreutils::roi_cerrado_biome(crs = restoreutils::crs_bdc(), as_union = TRUE)
+  }
 
   for (classification_year in classification_years) {
     classification_dir <- class_dir_of(classification_year)
