@@ -7,7 +7,7 @@
 # finds one), sits_smooth with the C++ smoother, sits_label_classification.
 # A chunk whose class files are all on disk is skipped, so a run can be
 # repeated. The mosaic of a year is written with sits_mosaic on the BDC CRS at
-# 30 m, cut to the Cerrado limit; it is written to mosaic.part and renamed.
+# 30 m, cut to the limit inside the tiles given; it is written to mosaic.part and renamed.
 #
 # Output: <classifications dir>/<version>/<year>/ holds the probs, bayes and
 # class tiles, labels.rds and mosaic/ (one class tif per year).
@@ -25,7 +25,7 @@
 #   CERRADO_CLASS_VERSION       version in the file names (default tempcnn-cer-v16b-raster)
 #   CERRADO_ROI_FILE            polygon of the Cerrado domain, buffered 300 m, that limits the blocks read
 #                               (default data/raw/region/cer_domain_300m.gpkg)
-#   CERRADO_LIMIT_FILE          polygon the mosaic is cut to (default empty: the Cerrado biome,
+#   CERRADO_LIMIT_FILE          limit the mosaic is cut to, inside the tiles given (default empty: the Cerrado biome,
 #                               restoreutils::roi_cerrado_biome(), as the Amazon cuts to its regions)
 #   CERRADO_CHUNK_SIZE          tiles per sits_cube call (default 7)
 #   CERRADO_GPU_WORKERS         torch readers of sits_classify (default 16)
@@ -42,6 +42,9 @@ set.seed(777)
 
 library(sits)
 library(restoreutils)
+
+this_dir <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[[1]])))
+source(file.path(this_dir, "helpers-mosaic.R"))
 
 env <- function(name, default) {
   value <- Sys.getenv(name, unset = "")
@@ -281,7 +284,7 @@ if ("mosaic" %in% steps) {
       cube       = class_cube,
       crs        = restoreutils::crs_bdc(),
       res        = 30,
-      roi        = limit,
+      roi        = cer_mosaic_limit(limit, sits::sits_as_sf(class_cube)),
       multicores = post_workers,
       output_dir = mosaic_part,
       version    = classification_version,
