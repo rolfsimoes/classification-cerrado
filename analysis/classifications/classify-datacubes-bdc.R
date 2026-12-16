@@ -37,6 +37,8 @@
 #   CERRADO_BATCH_SIZE          pixels per GPU batch; empty keeps the sits default
 #   CERRADO_BLOCK_NROWS         rows of a block; empty keeps the sits plan
 #   CERRADO_BLOCK_NCOLS         columns of a block; empty keeps the sits plan
+#   CERRADO_VERBOSE             TRUE writes the sits debug log of sits_classify, one file per process under
+#                               <output_dir>/.sits (default FALSE)
 
 set.seed(777)
 
@@ -126,6 +128,8 @@ gpu_memory <- env_int("CERRADO_GPU_MEMORY", 90L)
 batch_size <- env_int("CERRADO_BATCH_SIZE", NA_integer_)
 block_nrows <- env_int("CERRADO_BLOCK_NROWS", NA_integer_)
 block_ncols <- env_int("CERRADO_BLOCK_NCOLS", NA_integer_)
+verbose <- as.logical(env("CERRADO_VERBOSE", "FALSE"))
+stopifnot(!is.na(verbose))
 if (is.na(batch_size)) batch_size <- 1000L * gpu_memory # the sits default
 block_size <- if (is.na(block_nrows) || is.na(block_ncols)) {
   NULL
@@ -200,6 +204,7 @@ if ("classify" %in% steps) {
         gpu_memory = gpu_memory,
         batch_size = batch_size,
         block_size = block_size,
+        verbose    = verbose,
         roi        = roi_cube,
         output_dir = classification_dir,
         progress   = TRUE,
