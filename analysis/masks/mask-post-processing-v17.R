@@ -5,7 +5,9 @@
 # Stages (CERRADO_STAGES) and what each writes under CERRADO_MASKS_DIR:
 #   corrected  corrected/lulcbr_<N>.tif for 2016 to 2023 (section 2.1.1; a hard link
 #              to the file of reclassify_cer_crop_correction() in crop_correction/)
-#   maps       work/ (masks and folds), maps_raw/lulcbr_cer_<N>_v1.tif for 2016 to
+#   maps       aligned/ (TerraClass 2018, 2020, 2022, 2024, MapBiomas 2016, 2017 and
+#              GHSL 2015 on the LULCBR grid, once, by align_cerrado_sources()),
+#              work/ (masks and folds), maps_raw/lulcbr_cer_<N>_v1.tif for 2016 to
 #              2025 in the product codes, NoData 255. The maps read the corrected
 #              LULCBR for 2016 to 2023 and the LULCBR as given for 2024 and 2025;
 #              the crops are united with TerraClass 2024 in 2024 and 2025 only.
@@ -118,20 +120,30 @@ if ("maps" %in% stages) {
   for (name in c("lulcbr_cerrado", "mapbiomas_cerrado", "terraclass", "fitofisionomias_cerrado")) {
     unlink(cer_stage_dir() / name, recursive = TRUE)
   }
-  stage("stage inputs", {
+  ghsl_file <- stage("stage inputs", {
     # the maps read the corrected LULCBR for 2016 to 2023 and the given one after
     for (year in all_years) {
       src <- if (year <= 2023L) file.path(masks_dir, "corrected", sprintf("lulcbr_%d.tif", year)) else cer_input(sprintf("lulcbr_%d.tif", year))
       cer_stage_one(cer_stage_dir() / "lulcbr_cerrado", src, "LULCBR", year, version)
     }
+    # each source is put on the LULCBR grid once; the rules read it as it is
+    src_files <- c(
+      stats::setNames(sprintf("terraclass_%d.tif", c(2018L, 2020L, 2022L, 2024L)), sprintf("terraclass_%d", c(2018L, 2020L, 2022L, 2024L))),
+      stats::setNames(sprintf("mapbiomas_%d.tif", c(2016L, 2017L)), sprintf("mapbiomas_%d", c(2016L, 2017L)))
+    )
+    src_files <- vapply(src_files, function(f) as.character(cer_input(f)), character(1))
+    src_files <- c(src_files, ghsl_2015 = cer_find(file.path(as.character(cer_inputs_dir()), "ghsl_2015.*"), "GHSL 2015"))
+    aligned_dir <- file.path(masks_dir, "aligned")
+    unlink(aligned_dir, recursive = TRUE)
+    aligned <- restoreutils::align_cerrado_sources(src_files, cer_input("lulcbr_2025.tif"), aligned_dir)
     for (year in c(2016L, 2017L)) {
-      cer_stage_one(cer_stage_dir() / "mapbiomas_cerrado", cer_input(sprintf("mapbiomas_%d.tif", year)), "MAPBIOMAS", year, version)
+      cer_stage_one(cer_stage_dir() / "mapbiomas_cerrado", aligned[[sprintf("mapbiomas_%d", year)]], "MAPBIOMAS", year, version)
     }
     for (year in c(2018L, 2020L, 2022L, 2024L)) {
-      cer_stage_one(cer_stage_dir() / "terraclass", cer_input(sprintf("terraclass_%d.tif", year)), "TERRACLASS", year, version)
+      cer_stage_one(cer_stage_dir() / "terraclass", aligned[[sprintf("terraclass_%d", year)]], "TERRACLASS", year, version)
     }
+    aligned[["ghsl_2015"]]
   })
-  ghsl_file <- cer_find(file.path(as.character(cer_inputs_dir()), "ghsl_2015.*"), "GHSL 2015")
 
   set.seed(777)
   sits_parallel(workers = cores)
