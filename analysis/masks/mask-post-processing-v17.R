@@ -127,20 +127,31 @@ if ("maps" %in% stages) {
       cer_stage_one(cer_stage_dir() / "lulcbr_cerrado", src, "LULCBR", year, version)
     }
     # each source is put on the LULCBR grid once; the rules read it as it is
-    src_files <- c(
-      stats::setNames(sprintf("terraclass_%d.tif", c(2018L, 2020L, 2022L, 2024L)), sprintf("terraclass_%d", c(2018L, 2020L, 2022L, 2024L))),
-      stats::setNames(sprintf("mapbiomas_%d.tif", c(2016L, 2017L)), sprintf("mapbiomas_%d", c(2016L, 2017L)))
+    tc_years <- c(2018L, 2020L, 2022L, 2024L)
+    mb_years <- c(2016L, 2017L)
+    src_names <- c(sprintf("terraclass_%d", tc_years), sprintf("mapbiomas_%d", mb_years))
+    src_files <- vapply(
+      paste0(src_names, ".tif"), function(f) as.character(cer_input(f)), character(1)
     )
-    src_files <- vapply(src_files, function(f) as.character(cer_input(f)), character(1))
-    src_files <- c(src_files, ghsl_2015 = cer_find(file.path(as.character(cer_inputs_dir()), "ghsl_2015.*"), "GHSL 2015"))
+    names(src_files) <- src_names
+    ghsl_src <- cer_find(file.path(as.character(cer_inputs_dir()), "ghsl_2015.*"), "GHSL 2015")
+    src_files <- c(src_files, ghsl_2015 = ghsl_src)
     aligned_dir <- file.path(masks_dir, "aligned")
     unlink(aligned_dir, recursive = TRUE)
-    aligned <- restoreutils::align_cerrado_sources(src_files, cer_input("lulcbr_2025.tif"), aligned_dir)
-    for (year in c(2016L, 2017L)) {
-      cer_stage_one(cer_stage_dir() / "mapbiomas_cerrado", aligned[[sprintf("mapbiomas_%d", year)]], "MAPBIOMAS", year, version)
+    aligned <- restoreutils::align_cerrado_sources(
+      src_files, cer_input("lulcbr_2025.tif"), aligned_dir
+    )
+    for (year in mb_years) {
+      cer_stage_one(
+        cer_stage_dir() / "mapbiomas_cerrado", aligned[[sprintf("mapbiomas_%d", year)]],
+        "MAPBIOMAS", year, version
+      )
     }
-    for (year in c(2018L, 2020L, 2022L, 2024L)) {
-      cer_stage_one(cer_stage_dir() / "terraclass", aligned[[sprintf("terraclass_%d", year)]], "TERRACLASS", year, version)
+    for (year in tc_years) {
+      cer_stage_one(
+        cer_stage_dir() / "terraclass", aligned[[sprintf("terraclass_%d", year)]],
+        "TERRACLASS", year, version
+      )
     }
     aligned[["ghsl_2015"]]
   })
